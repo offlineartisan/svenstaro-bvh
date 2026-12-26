@@ -11,7 +11,7 @@ use super::Ray;
 use crate::{
     aabb::Aabb,
     bounding_hierarchy::BHValue,
-    utils::{fast_max, fast_min, has_nan},
+    utils::{fast_max, fast_min},
 };
 
 /// Copy `D` coordinates into `N` lanes, duplicating the last one to fill the
@@ -63,11 +63,8 @@ impl SlabTest for f32x4 {
         let v1 = (aabb_0 - self) * inv_dir;
         let v2 = (aabb_1 - self) * inv_dir;
 
-        if has_nan(&v1.to_array()) | has_nan(&v2.to_array()) {
-            return false;
-        }
-
-        // `fast_min`/`fast_max` skip NaN checks; NaN inputs were rejected above.
+        // `fast_min`/`fast_max` skip NaN checks; `no_nan` rejects any NaN lane branchlessly.
+        let no_nan = !(v1.is_nan() | v2.is_nan()).any();
         let inf = v1.fast_min(v2);
         let sup = v1.fast_max(v2);
 
@@ -76,7 +73,7 @@ impl SlabTest for f32x4 {
         let a = sup.to_array();
         let tmax = fast_min(fast_min(a[0], a[1]), fast_min(a[2], a[3]));
 
-        tmax >= fast_max(tmin, 0.0)
+        no_nan & (tmax >= fast_max(tmin, 0.0))
     }
 }
 
@@ -86,19 +83,17 @@ impl SlabTest for f64x4 {
         let v1 = (aabb_0 - self) * inv_dir;
         let v2 = (aabb_1 - self) * inv_dir;
 
-        if has_nan(&v1.to_array()) | has_nan(&v2.to_array()) {
-            return false;
-        }
-
-        let inf = v1.min(v2);
-        let sup = v1.max(v2);
+        // `fast_min`/`fast_max` skip NaN checks; `no_nan` rejects any NaN lane branchlessly.
+        let no_nan = !(v1.is_nan() | v2.is_nan()).any();
+        let inf = v1.fast_min(v2);
+        let sup = v1.fast_max(v2);
 
         let a = inf.to_array();
         let tmin = fast_max(fast_max(a[0], a[1]), fast_max(a[2], a[3]));
         let a = sup.to_array();
         let tmax = fast_min(fast_min(a[0], a[1]), fast_min(a[2], a[3]));
 
-        tmax >= fast_max(tmin, 0.0)
+        no_nan & (tmax >= fast_max(tmin, 0.0))
     }
 }
 
@@ -108,19 +103,17 @@ impl SlabTest for f64x2 {
         let v1 = (aabb_0 - self) * inv_dir;
         let v2 = (aabb_1 - self) * inv_dir;
 
-        if has_nan(&v1.to_array()) | has_nan(&v2.to_array()) {
-            return false;
-        }
-
-        let inf = v1.min(v2);
-        let sup = v1.max(v2);
+        // `fast_min`/`fast_max` skip NaN checks; `no_nan` rejects any NaN lane branchlessly.
+        let no_nan = !(v1.is_nan() | v2.is_nan()).any();
+        let inf = v1.fast_min(v2);
+        let sup = v1.fast_max(v2);
 
         let a = inf.to_array();
         let tmin = fast_max(a[0], a[1]);
         let a = sup.to_array();
         let tmax = fast_min(a[0], a[1]);
 
-        tmax >= fast_max(tmin, 0.0)
+        no_nan & (tmax >= fast_max(tmin, 0.0))
     }
 }
 
